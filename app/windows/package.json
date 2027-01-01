@@ -1,0 +1,35 @@
+{
+  "name": "newyear-game",
+  "version": "1.0.0",
+  "description": "Новогодняя игра",
+  "author": "newyear",
+  "main": "main.js",
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "ru.newyear.main",
+    "productName": "Новогодняя викторина",
+    "executableName": "NewYearQuiz",
+    "files": [
+      "**/*"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "main-512.png"
+    },
+    "nsis": {
+      "artifactName": "NewYearQuiz-Setup.exe",
+      "createDesktopShortcut": "always",
+      "shortcutName": "Новогодняя викторина"
+    }
+  },
+  "productName": "Новогодняя викторина",
+  "scripts": {
+    "prestart": "node prepare.js",
+    "start": "electron .",
+    "predist": "node prepare.js",
+    "dist": "electron-builder --win --x64 --publish never"
+  }
+}
