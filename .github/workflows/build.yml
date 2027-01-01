@@ -1,1 +1,53 @@
-
+name: Сборка приложений
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - name: Сборка EXE
+        run: |
+          cd app/windows
+          npm install
+          npm run dist
+          # проверка: игра действительно попала в приложение
+          npx --yes @electron/asar@3.2.17 list dist/win-unpacked/resources/app.asar | grep -q 'index.html'
+      - uses: actions/upload-artifact@v4
+        with: {name: Windows, path: app/windows/dist/*.exe}
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - name: Сборка APK
+        run: |
+          A=app/android/app/src/main
+          mkdir -p $A/assets $A/res/drawable
+          cp phone.html scene.js net.js $A/assets/
+          cp player-192.png $A/res/drawable/icon.png
+          curl -fL https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js -o $A/assets/mqtt.min.js
+          sed -i 's#https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js#mqtt.min.js#' $A/assets/phone.html
+          gradle -p app/android assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: {name: Android, path: app/android/app/build/outputs/apk/debug/*.apk}
+  release:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Создать релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "v${{ github.run_number }}" dist/* --target "${{ github.sha }}" --title "Новогодняя игра v${{ github.run_number }}" --generate-notes
