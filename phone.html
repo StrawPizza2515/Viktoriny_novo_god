@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новогодняя викторина (игрок)</title>
+<link href="https://fonts.googleapis.com/css2?family=Lobster&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;min-height:100dvh;padding:18px 16px;text-align:center;color:#fff;font:600 17px Nunito,sans-serif;background:#070d24}
+main{max-width:440px;margin:auto;padding:22px 16px;border-radius:30px;background:#0a1540cc;border:1px solid #ffe29a66;box-shadow:0 20px 50px #0007}
+h1{font:400 34px Lobster,cursive;color:#ffe29a;margin-bottom:14px}
+h2{font:800 22px Nunito,sans-serif;margin:6px 0 16px}
+button,.file{display:block;width:100%;margin:12px 0;min-height:66px;padding:12px;border-radius:22px;border:2px solid #ffffff55;color:#fff;font:800 20px Nunito,sans-serif;background:linear-gradient(135deg,#2f6fe0,#15337a);box-shadow:0 6px 0 #0006;cursor:pointer}
+button:nth-of-type(4n+1){background:linear-gradient(135deg,#e63950,#7d1024)}button:nth-of-type(4n+2){background:linear-gradient(135deg,#23b07a,#0b4d36)}button:nth-of-type(4n){background:linear-gradient(135deg,#9b55dc,#43206b)}
+button:active{transform:translateY(4px);box-shadow:0 2px 0 #0006}
+button:disabled{opacity:.4}button.sel{opacity:1;border:4px solid #ffe29a}button.ok{opacity:1;background:#19b36b;box-shadow:0 0 26px #7dffbf}
+.icons{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.icons button{margin:0;font-size:34px;background:#ffffff1f}.icons button.sel{background:#b51f36}
+.me{width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #ffe29a;background:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:62px;box-shadow:0 0 30px #ffe29a88}
+input[type=text]{width:220px;max-width:100%;font-size:30px;text-align:center;border-radius:16px;border:0;padding:8px}
+i{position:fixed;top:-20px;font-style:normal;opacity:.6;animation:fall linear infinite;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+button,.file{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overflow-wrap:anywhere}
+@media(min-width:700px){body{font-size:20px;padding-top:32px}main{max-width:760px;padding:32px}.answers{display:grid;grid-template-columns:1fr 1fr;gap:16px}.answers button{min-height:130px;font-size:26px;margin:0}.icons{grid-template-columns:repeat(6,1fr)}}
+@media(max-height:500px){body{padding-top:8px}h1{font-size:24px;margin-bottom:6px}.answers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.answers button{min-height:54px;margin:0}}
+.fr{display:inline-block;border-radius:50%;padding:4px;margin:4px;vertical-align:middle;line-height:1}.fr .ava,.fr .me{margin:0}
+.f-ny{background:conic-gradient(#e63950,#fff,#23b07a,#ffd23f,#e63950);box-shadow:0 0 14px #ffd23f}.f-red{background:linear-gradient(135deg,#ff2a3c,#7a0012);box-shadow:0 0 16px #ff2a3c}
+.f-ice{background:linear-gradient(135deg,#fff,#6fd3ff,#2a6fd6);box-shadow:0 0 16px #8fe3ff}.f-dark{background:conic-gradient(#000,#5b1a8e,#000,#2a0845,#000);box-shadow:0 0 18px #7b2cbf}
+.nm-rainbow{background:linear-gradient(90deg,#ff5f6d,#ffd23f,#3ddc97,#4cc9f0,#b56ee8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.colors{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.colors button{width:auto;min-height:44px;margin:0;font-size:16px}
+</style>
+<link rel="manifest" href="player.webmanifest">
+</head>
+<body>
+<h1>🎄 Новогодняя викторина</h1><main id="app"></main><small id="net"></small>
+<script src="scene.js?v=20"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="net.js?v=20"></script>
+<script>
+const ICONS = ['⛄', '🎅', '🎄', '🦊', '🐧', '🦌'], app = document.getElementById('app');
+for (let k = 0; k < 25; k++) { const f = document.createElement('i'); f.textContent = '❄'; f.style.cssText = `left:${Math.random() * 100}vw;font-size:${10 + Math.random() * 16}px;animation-duration:${6 + Math.random() * 8}s;animation-delay:-${Math.random() * 9}s`; document.body.append(f); }
+let room = new URLSearchParams(location.search).get('room'), conn, avatar = '⛄';
+try { avatar = localStorage.getItem('avatar') || avatar; } catch {}
+const add = (tag, props, to = app) => { const e = Object.assign(document.createElement(tag), props); to.append(e); return e; };
+const button = (textContent, onclick, disabled, className, to) => add('button', {textContent, onclick, disabled: !!disabled, className: className || ''}, to);
+const title = t => { app.innerHTML = ''; app.dataset.state = ''; add('h2', {textContent: t}); };
+const face = () => avatar.startsWith('data:') ? add('img', {className: 'me', src: avatar}) : add('span', {className: 'me', textContent: avatar});
+function setAvatar(a) { avatar = a; try { localStorage.setItem('avatar', a); } catch {} if (last.phase === 'lobby') { conn.send({type: 'avatar', avatar, ...look}); show(last); } else pick(); }
+function photo(file) { // уменьшаем фото до 96×96
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'), m = Math.min(img.width, img.height); c.width = c.height = 96;
+    c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 96, 96);
+    URL.revokeObjectURL(img.src); setAvatar(c.toDataURL('image/jpeg', .7));
+  };
+  img.src = URL.createObjectURL(file);
+}
+let nick = '', error = '', last = {}, editing = false, device = '', playing = false, peer;
+try { device = localStorage.getItem('device') || ''; } catch {}
+if (!device) { device = Math.random().toString(36).slice(2); try { localStorage.setItem('device', device); } catch {} }
+try { nick = localStorage.getItem('nick') || ''; } catch {}
+let look = {color: '', frame: ''};
+try { look = JSON.parse(localStorage.getItem('look')) || look; } catch {}
+function setLook(k, v) { look[k] = v; try { localStorage.setItem('look', JSON.stringify(look)); } catch {} setAvatar(avatar); }
+function choices(text, key, list) {
+  add('h2', {textContent: text}); const row = add('div', {className: 'colors'});
+  list.forEach(([v, t]) => { const b = button(t, () => setLook(key, v), false, look[key] === v ? 'sel' : '', row); if (v[0] === '#') b.style.background = v; });
+}
+function chooser() {
+  title('Твоя аватарка'); const wrap = add('span', {className: 'fr f-' + (look.frame || 'no')}); wrap.append(face());
+  choices('Рамка', 'frame', [['', 'Без'], ['ny', '🎄 Новый год'], ['red', '❤️ Алая'], ['ice', '❄️ Ледяная'], ['dark', '🌑 Тьма']]);
+  choices('Цвет имени', 'color', [['', 'Белый'], ['#e63950', 'Алый'], ['#1d8fd6', 'Лёд'], ['#23a06a', 'Ёлка'], ['#c99700', 'Золото'], ['rainbow', '🌈']]);
+  const grid = add('div', {className: 'icons'}); grid.style.marginTop = '14px';
+  ICONS.forEach(a => button(a, () => setAvatar(a), false, a === avatar ? 'sel' : '', grid));
+  const label = add('label', {className: 'file', textContent: '📷 Своё фото'});
+  add('input', {type: 'file', accept: 'image/*', hidden: true, onchange: e => e.target.files[0] && photo(e.target.files[0])}, label);
+}
+function pick() {
+  chooser();
+  add('h2', {textContent: 'Как тебя зовут?'});
+  add('input', {type: 'text', id: 'nick', value: nick, maxLength: 12, placeholder: 'Имя', oninput: e => { nick = e.target.value; }});
+  if (error) add('div', {textContent: error});
+  button('Играть', () => { try { localStorage.setItem('nick', nick); } catch {} playing = true; join(); });
+}
+const join = () => conn.send({type: 'join', name: nick, avatar, device, ...look});
+let saved = '';
+try { saved = localStorage.getItem('room') || ''; } catch {}
+function restore() { if (!saved || !nick) return; room = saved; playing = true; connect(); }
+const restoreButton = () => { if (saved && nick) button('🔄 Восстановить соединение', restore); };
+function askCode(text) { peer?.destroy(); playing = false; title(text || 'Введите код комнаты'); const i = add('input', {type: 'text', inputMode: 'numeric'}); button('Войти', () => { room = i.value.replace(/\D/g, ''); room.length === 4 ? connect() : i.focus(); }); restoreButton(); button('Назад', menu); }
+function retry(t) { title(t); restoreButton(); button('Подключиться снова', connect); button('Другой код', () => askCode()); button('В меню', menu); }
+function connect() {
+  title('Подключаемся…');
+  let timer; button('✖ Отмена', () => { clearTimeout(timer); menu(); });
+  if (!window.Peer) return retry('Нет интернета: обновите страницу');
+  peer?.destroy();
+  peer = new Peer(window.PEER_OPTS);
+  timer = setTimeout(() => { askCode(`Комната ${room} не отвечает. Введите код с главного экрана`); }, 15000);
+  peer.on('error', e => { clearTimeout(timer); peer.destroy(); retry(e.type === 'peer-unavailable' ? `Комната ${room} не найдена. Проверьте код` : 'Нет связи с сервером'); });
+  peer.on('open', () => { conn = peer.connect('ny2027-' + room, {reliable: true}); conn.on('data', s => { clearTimeout(timer); show(s); }); });
+}
+let shown = '', choice = null;
+// ответ повторяется, пока главный экран его не подтвердит
+setInterval(() => { if (choice && last.phase === 'answer' && last.mine == null && !last.paused) conn.send({type: 'answer', ...choice}); }, 400);
+function leave() { conn?.send({type: 'leave'}); playing = false; choice = null; setTimeout(menu, 300); }
+function show(s) {
+  if (!playing && app.dataset.state === 'menu') return;
+  queueMicrotask(() => { if (playing && app.dataset.state !== 'menu') { app.querySelector('.leave')?.remove(); button('Выйти', leave, false, 'leave'); } });
+  const now = JSON.stringify(s);
+  if (now === shown && s.phase !== 'pick' && !editing && app.dataset.state === 'game') return; // ничего не изменилось
+  shown = now; queueMicrotask(() => { app.dataset.state = 'game'; });
+  last = s;
+  if (s.phase !== 'lobby') editing = false;
+  if (s.phase === 'kicked') { playing = false; title(s.text); return button('Зайти снова', () => { error = ''; last = {phase: 'pick'}; pick(); }); }
+  if (s.phase === 'lobby' && editing) { chooser(); return button('Готово', () => { editing = false; show(last); }); button('Сменить код', () => askCode()); }
+  if (s.phase === 'pick') {
+    if (playing && !s.error) return join(); // возвращаемся в игру сами
+    playing = false; error = s.error; return pick();
+  }
+  const me = s.name;
+  if (saved !== room) { saved = room; try { localStorage.setItem('room', room); } catch {} }
+  if (s.paused) { title('⏸ Пауза. Ждём: ' + s.paused); return; }
+  if (['lobby', 'off', 'loading', 'end'].includes(s.phase)) {
+    title(s.phase === 'end' ? `${me}, твои баллы: ${s.score}` : s.phase === 'loading' ? 'Ищем вопросы…' : `${me}, ты в игре!`);
+    face(); (s.table || []).forEach(([n, p], k) => add('div', {textContent: `${k + 1}. ${n}: ${p}`})); if (s.phase === 'lobby') { add('h2', {textContent: `Игроков: ${s.count}/8`}); button('🎨 Поменять аватарку', () => { editing = true; show(last); }); button('Сменить код', () => askCode()); }
+    return;
+  }
+  title(s.question);
+  if (s.phase === 'listen') add('div', {textContent: '👂 Слушай. Ответы скоро появятся'});
+  if (s.phase !== 'answer' || choice?.num !== s.num) choice = s.phase === 'answer' ? null : choice && null;
+  const mine = s.mine ?? choice?.i;
+  const grid = add('div', {className: 'answers'});
+  s.options.forEach((t, i) => button(t, () => {
+    choice = {num: s.num, i}; conn.send({type: 'answer', ...choice}); shown = ''; show(last); // кнопка отзывается сразу
+  }, s.phase !== 'answer' || mine != null, i === s.right ? 'ok' : i === mine ? 'sel' : '', grid));
+  if (s.phase === 'answer' && mine != null) add('div', {textContent: s.mine != null ? '✅ Ответ принят' : '⏳ Отправляю ответ…'});
+  add('div', {textContent: `${me} · баллы: ${s.score}`});
+}
+navigator.serviceWorker?.register('sw.js');
+let stopFind = null;
+function menu() { queueMicrotask(() => { app.dataset.state = 'menu'; }); stopFind?.(); stopFind = null; peer?.destroy(); playing = false; title('Как играем?'); button('📶 По Wi‑Fi', findRooms); button('🌍 По сети', () => askCode()); restoreButton(); }
+async function findRooms() {
+  title('Ищем комнаты в вашем Wi‑Fi…'); const rooms = new Set(), list = add('div', {}); button('Назад', menu);
+  try {
+    const stop = await lan('', code => { if (rooms.has(code)) return; rooms.add(code); button('🏠 Комната ' + code, () => { stopFind?.(); stopFind = null; room = code; connect(); }, false, '', list); });
+    if (list.isConnected) stopFind = stop; else stop();
+  } catch { title('Поиск не получился. Войдите по коду'); button('Назад', menu); }
+}
+room ? connect() : menu();
+// на компьютере можно отвечать клавишами 1–4
+document.addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT') document.querySelectorAll('.answers button')[e.key - 1]?.click(); });
+// раз в 4 секунды сверяемся с главным экраном: так ничего не теряется после обрыва
+setInterval(() => { document.getElementById('net').textContent = conn && peer && !peer.destroyed ? (peer.alive() ? '🟢 Связь: ' + peer.alive() + ' из 3' : '🔴 Нет связи, восстанавливаю…') : ''; }, 1000);
+setInterval(() => { if (playing && !document.hidden) { conn?.ping(); navigator.wakeLock?.request('screen').catch(() => {}); } }, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) conn?.ping(); });
+</script>
+</body>
+</html>
